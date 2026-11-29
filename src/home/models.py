@@ -25,15 +25,16 @@ class LienBlock(StructBlock):
 
 def extrait_actualite(actualite, nb_mots=45):
     """Début d'une actualité, en texte simple, pour la page d'accueil :
-    le chapeau (intro) suivi des premiers paragraphes, coupé à nb_mots
-    mots (avec « … » si le texte est plus long)."""
+    les premiers paragraphes, coupés à nb_mots mots (avec « … » si le texte
+    est plus long). Le résumé court (intro) n'en fait pas partie : il est
+    réservé à la liste des actualités."""
     import html
     import re
 
     from django.utils.html import strip_tags
     from django.utils.text import Truncator
 
-    morceaux = [actualite.intro] if actualite.intro else []
+    morceaux = []
     for bloc in actualite.body:
         if bloc.block_type == "paragraph":
             # Espace à la place des fins de paragraphe et sauts de ligne, pour

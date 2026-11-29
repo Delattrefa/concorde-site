@@ -305,6 +305,24 @@ class ALaUneTests(TestCase):
     def _accueil(self):
         return self.client.get(self.accueil.url)
 
+    def test_resume_affiche_seulement_dans_la_liste(self):
+        article = self.index.add_child(instance=NewsPage(
+            title="Souper", slug="souper-resume", date=date.today(), a_la_une=True,
+            intro="Résumé du souper.", body=[("paragraph", "<p>Texte complet de l'article.</p>")],
+        ))
+
+        self.assertContains(self.client.get(self.index.url), "<p>Résumé du souper.</p>", html=True)
+
+        # Sur la page de l'article, il ne sert plus qu'aux partages et à Google
+        page = self.client.get(article.url).content.decode()
+        visible = page.split('<article class="news-body', 1)[1].split("data-texte=", 1)[0]
+        self.assertIn("Texte complet", visible)
+        self.assertNotIn("Résumé du souper", visible)
+
+        accueil = self.client.get(self.accueil.url)
+        self.assertEqual(accueil.context["extrait_actualite"], "Texte complet de l'article.")
+        self.assertNotContains(accueil, "Résumé du souper")
+
     def test_sans_a_la_une_la_plus_recente(self):
         self._actualite("Ancienne", 10)
         self._actualite("Récente", 2)
