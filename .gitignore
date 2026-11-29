@@ -29,3 +29,6 @@ src/tmp/
 # Système
 .DS_Store
 __MACOSX/
+
+# Claude Code (réglages et skills locaux)
+.claude/
