@@ -1,3 +1,6 @@
+import logging
+
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.template.response import TemplateResponse
@@ -15,6 +18,8 @@ from wagtailseo.models import SeoMixin
 from concorde_site.antispam import compter_envoi, est_un_robot, limite_atteinte
 from info.models import extraire_url_google_maps
 
+logger = logging.getLogger(__name__)
+
 # Messages de contact acceptés par heure et par adresse IP.
 LIMITE_MESSAGES_PAR_IP = 5
 
@@ -26,9 +31,9 @@ class ContactFormField(AbstractFormField):
 
 
 class ContactPageForm(WagtailAdminPageForm):
-    """Sans destinataire, Wagtail enregistre les messages mais n'envoie aucun
-    e-mail, sans rien signaler : le champ est donc obligatoire pour publier
-    (un brouillon peut toujours être enregistré sans)."""
+    """Le destinataire est obligatoire pour publier (un brouillon peut
+    toujours être enregistré sans). Un import de base n'est pas contrôlé :
+    voir l'adresse de secours dans ContactPage.send_mail."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -125,10 +130,34 @@ class ContactPage(SeoMixin, AbstractEmailForm):
             compter_envoi(request, "contact")
         return super().render_landing_page(request, form_submission, *args, **kwargs)
 
+    def destinataires(self):
+        return [adresse.strip() for adresse in self.to_address.split(",") if adresse.strip()]
+
+    def process_form_submission(self, form):
+        submission = super().process_form_submission(form)
+        if not self.to_address:
+            # Wagtail n'envoie rien dans ce cas, sans rien signaler.
+            self.send_mail(form)
+        return submission
+
     def send_mail(self, form):
-        """Comme Wagtail, mais « Répondre » écrit directement au visiteur :
-        l'adresse saisie dans le premier champ de type e-mail du formulaire
-        devient l'adresse de réponse (l'expéditeur reste la boîte du site)."""
+        """Comme Wagtail, mais :
+        - « Répondre » écrit directement au visiteur : l'adresse saisie dans
+          le premier champ de type e-mail du formulaire devient l'adresse de
+          réponse (l'expéditeur reste la boîte du site) ;
+        - sans destinataire (vidé par un import de base, par exemple), le
+          message part à l'adresse de secours. L'expéditeur est alors celui
+          du .env : celui de la page a pu être écrasé en même temps."""
+        destinataires = self.destinataires()
+        expediteur = self.from_address
+        if not destinataires:
+            destinataires = [settings.CONTACT_DESTINATAIRE_SECOURS]
+            expediteur = settings.DEFAULT_FROM_EMAIL
+            logger.error(
+                "Page Contact (id %s) sans destinataire : message adressé à %s. "
+                "À corriger dans Wagtail : Pages > Contact > Notification par e-mail.",
+                self.pk, settings.CONTACT_DESTINATAIRE_SECOURS,
+            )
         champs_email = [
             champ.clean_name for champ in self.get_form_fields() if champ.field_type == "email"
         ]
@@ -138,8 +167,8 @@ class ContactPage(SeoMixin, AbstractEmailForm):
         send_mail(
             self.subject,
             self.render_email(form),
-            [adresse.strip() for adresse in self.to_address.split(",")],
-            self.from_address,
+            destinataires,
+            expediteur,
             reply_to=[email_visiteur] if email_visiteur else None,
         )
 

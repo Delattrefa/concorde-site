@@ -288,6 +288,13 @@ minutes) : sans elle, la première ouverture de chaque album serait très
 lente. Enfin, relancez `bash ~/concorde/deploy.sh`, puis réglez l'adresse
 du site dans Wagtail (ci-dessous).
 
+**Vérifiez aussi la page Contact** : l'import remplace ses réglages d'e-mail
+par ceux de la base locale. Dans *Pages → Contact → Modifier → Notification
+par e-mail*, contrôlez l'expéditeur et le destinataire, puis **Publiez**.
+`deploy.sh` affiche une alerte si le destinataire est vide ; les messages
+partent alors à l'adresse de secours (`CONTACT_DESTINATAIRE_SECOURS` dans
+`.env`, `infos@la-concorde.be` par défaut).
+
 **En cas d'échec de `loaddata`** : rien n'est à moitié importé (tout ou
 rien). Videz la base (phpMyAdmin → la base → *Structure* → tout cocher →
 *Supprimer*), corrigez la cause, puis reprenez à l'étape 3. Un message

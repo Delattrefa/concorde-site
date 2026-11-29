@@ -1,13 +1,16 @@
 """
 Tests du formulaire de contact : protection anti-spam (champ piège et
-limite par adresse IP), adresse de réponse des notifications et
-destinataire obligatoire dans l'admin.
+limite par adresse IP), adresse de réponse des notifications,
+destinataire obligatoire dans l'admin et adresse de secours.
 
 Lancement : python manage.py test contact
 """
+from io import StringIO
+
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.cache import cache
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 
 from wagtail.contrib.forms.models import FormSubmission
@@ -79,6 +82,50 @@ class ContactAntispamTests(TestCase):
     def test_sans_adresse_du_visiteur_pas_d_adresse_de_reponse(self):
         self._envoyer()
         self.assertEqual(mail.outbox[0].reply_to, [])
+
+    @override_settings(
+        CONTACT_DESTINATAIRE_SECOURS="secours@exemple.be", DEFAULT_FROM_EMAIL="defaut@exemple.be",
+    )
+    def test_sans_destinataire_envoi_a_l_adresse_de_secours(self):
+        ContactFormField.objects.create(page=self.page, label="Adresse mail", field_type="email", required=False)
+        for i, vide in enumerate(("", " , "), start=1):
+            with self.subTest(to_address=vide):
+                # Comme un import de base : sans passer par la validation de l'admin
+                ContactPage.objects.filter(pk=self.page.pk).update(to_address=vide)
+                mail.outbox.clear()
+
+                with self.assertLogs("contact", level="ERROR") as journal:
+                    reponse = self._envoyer(adresse_mail="visiteur@exemple.be")
+
+                self.assertContains(reponse, "Merci")
+                self.assertEqual(FormSubmission.objects.count(), i)
+                self.assertEqual(len(mail.outbox), 1)
+                self.assertEqual(mail.outbox[0].to, ["secours@exemple.be"])
+                self.assertEqual(mail.outbox[0].from_email, "defaut@exemple.be")
+                self.assertEqual(mail.outbox[0].reply_to, ["visiteur@exemple.be"])
+                # Aucune donnée du visiteur dans le journal
+                self.assertNotIn("visiteur@exemple.be", journal.output[0])
+
+    def test_avec_destinataire_rien_dans_le_journal(self):
+        with self.assertNoLogs("contact", level="ERROR"):
+            self._envoyer()
+
+    def _verifier(self):
+        sortie, erreurs = StringIO(), StringIO()
+        call_command("verifier_page_contact", stdout=sortie, stderr=erreurs)
+        return sortie.getvalue(), erreurs.getvalue()
+
+    def test_verification_au_deploiement(self):
+        sortie, erreurs = self._verifier()
+        self.assertIn("rien à signaler", sortie)
+        self.assertEqual(erreurs, "")
+
+        ContactPage.objects.filter(pk=self.page.pk).update(to_address="")
+        self.assertIn("sans destinataire", self._verifier()[1])
+
+        # Une page non publiée ne reçoit pas de message : pas d'alerte
+        ContactPage.objects.filter(pk=self.page.pk).update(live=False)
+        self.assertEqual(self._verifier()[1], "")
 
 
 class DestinataireObligatoireTests(TestCase):

@@ -272,6 +272,10 @@ else:
 
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "La Concorde asbl <infos@la-concorde.be>")
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
+# Reçoit les messages de la page Contact si son destinataire est vide
+CONTACT_DESTINATAIRE_SECOURS = (
+    os.environ.get("CONTACT_DESTINATAIRE_SECOURS", "").strip() or "infos@la-concorde.be"
+)
 
 # -----------------------------------------------------------------------
 # Newsletter (application 'newsletter')
