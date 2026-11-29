@@ -212,7 +212,8 @@ données sont stockées et gérées directement sur le site.
 **Fonctionnement**
 
 - Le calendrier affiche un mois à la fois, avec navigation par les flèches
-  précédent/suivant ou par les listes déroulantes mois/année.
+  précédent/suivant ou par les listes déroulantes mois/année. Le bouton
+  « Aujourd'hui » ramène au mois en cours, sur la case du jour.
 - Chaque activité et chaque réservation couvre une **fourchette de dates**
   (date de début / date de fin, sans horaire) : pour un événement d'un
   seul jour, laissez simplement les deux dates identiques. Une activité ou

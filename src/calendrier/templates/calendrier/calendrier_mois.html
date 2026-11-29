@@ -55,6 +55,9 @@
         </form>
 
         <a class="calendrier__nav-btn" href="{% url 'calendrier:mois' annee_suivante mois_suivant %}" aria-label="Mois suivant">&rarr;</a>
+
+        {# Mois en cours, avec défilement jusqu'à la case du jour #}
+        <a class="calendrier__nav-btn calendrier__nav-btn--texte" href="{% url 'calendrier:mois_courant' %}#aujourdhui">Aujourd'hui</a>
     </div>
 
     <h2 class="calendrier__titre">{{ nom_mois|capfirst }} {{ annee }}</h2>
@@ -95,7 +98,7 @@
                         {% if jour is None %}
                             <td class="calendrier__case calendrier__case--vide"></td>
                         {% else %}
-                            <td class="calendrier__case {% if jour.est_aujourdhui %}calendrier__case--aujourdhui{% endif %} {% if jour.salle_reservee %}calendrier__case--reservee{% endif %}">
+                            <td {% if jour.est_aujourdhui %}id="aujourdhui" {% endif %}class="calendrier__case {% if jour.est_aujourdhui %}calendrier__case--aujourdhui{% endif %} {% if jour.salle_reservee %}calendrier__case--reservee{% endif %}">
                                 <span class="calendrier__numero">{{ jour.numero }}</span>
 
                                 {% if jour.salle_reservee %}

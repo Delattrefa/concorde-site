@@ -190,6 +190,25 @@ class PermissionsTests(TestCase):
         self.assertEqual(reponse.status_code, 200)
         self.assertContains(self.client.get(self._url_mois()), "Réunion du comité")
 
+    # ── Bouton « Aujourd'hui » ────────────────────────────────────────────
+
+    def test_bouton_aujourdhui_ramene_a_la_case_du_jour(self):
+        lien = f'href="{reverse("calendrier:mois_courant")}#aujourdhui"'
+
+        # Depuis un autre mois : le bouton est là, mais pas la case du jour
+        for utilisateur in (None, self.autre_membre, self.admin):
+            with self.subTest(utilisateur=utilisateur):
+                if utilisateur:
+                    self.client.force_login(utilisateur)
+                reponse = self.client.get(self._url_mois())
+                self.assertContains(reponse, lien, count=1)
+                self.assertNotContains(reponse, 'id="aujourdhui"')
+
+        # Le mois en cours contient la case visée par le bouton, une seule fois
+        reponse = self.client.get(reverse("calendrier:mois_courant"))
+        self.assertContains(reponse, lien, count=1)
+        self.assertContains(reponse, 'id="aujourdhui"', count=1)
+
     # ── Ajout d'une activité ──────────────────────────────────────────────
 
     def test_ajout_activite_reserve_aux_membres(self):

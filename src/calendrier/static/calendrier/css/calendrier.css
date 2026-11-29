@@ -44,6 +44,14 @@
     font-size: 1.2rem;
     transition: background .2s ease;
 }
+/* Bouton avec un texte (« Aujourd'hui ») au lieu d'une flèche */
+.calendrier__nav-btn--texte {
+    width: auto;
+    padding: 0 18px;
+    border-radius: 20px;
+    font-size: .92rem;
+    font-weight: 600;
+}
 .calendrier__nav-btn:hover { background: var(--color-primary); color: #fff; }
 
 .calendrier__nav-form {
@@ -56,6 +64,11 @@
     border: 1px solid #ddd;
     border-radius: 3px;
     font-family: inherit;
+}
+
+/* Petit écran : flèches et « Aujourd'hui » sur une ligne, listes en dessous */
+@media (max-width: 640px) {
+    .calendrier__nav-form { order: 1; flex-basis: 100%; justify-content: center; }
 }
 
 .calendrier__titre {
@@ -121,7 +134,12 @@
     position: relative;
 }
 .calendrier__case--vide { background: #faf7f2; }
-.calendrier__case--aujourdhui { background: #fdf6e9; }
+.calendrier__case--aujourdhui {
+    background: #fdf6e9;
+    /* Bouton « Aujourd'hui » : la case arrive vers le milieu de l'écran,
+       et non sous l'en-tête fixe. */
+    scroll-margin-top: 40vh;
+}
 .calendrier__case--reservee { background: #fbeaea; }
 
 .calendrier__numero {
