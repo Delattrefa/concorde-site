@@ -301,8 +301,11 @@ COMPTES_INVITATION_JOURS = 14
 # Planning des membres (application 'planning')
 # -----------------------------------------------------------------------
 # Un créneau qui manque de bénévoles et commence dans moins de ce délai est
-# signalé à tous les membres (commande planning_taches, toutes les 5 min)
+# marqué « Urgent » dans le planning
 PLANNING_URGENCE_HEURES = 48
+# Heure (0 à 23) à partir de laquelle part, la veille, l'alerte « Il manque
+# x bénévoles » à tous les membres (commande planning_taches)
+PLANNING_ALERTE_HEURE = 9
 
 # -----------------------------------------------------------------------
 # Statistiques de fréquentation (application 'statistiques')

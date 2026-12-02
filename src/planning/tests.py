@@ -7,6 +7,7 @@ Lancement : python manage.py test planning
 """
 from datetime import date, datetime, time, timedelta
 from io import StringIO
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -262,26 +263,62 @@ class CreneauxTests(Base):
         self.assertContains(reponse, "Caisse")
         self.assertContains(reponse, "Bob Dubois (toute la journée)")
 
-    def test_alerte_une_seule_fois_par_evenement_a_2_jours(self):
-        maintenant = timezone.now()
-        dans_3_jours = self.evenement(titre="Brocante", debut=maintenant + timedelta(days=3),
-                                      fin=maintenant + timedelta(days=3, hours=4))
-        Creneau.objects.create(evenement=dans_3_jours, debut=dans_3_jours.debut, fin=dans_3_jours.fin)
-        call_command("planning_taches", stdout=StringIO())
-        self.assertFalse(Notification.objects.filter(genre=Notification.URGENCE).exists())  # pas encore
+    def alertes_a(self, jour, heure, minute=0):
+        """Lance planning_taches comme le cron, à la date et l'heure données."""
+        with mock.patch("django.utils.timezone.now", return_value=moment(jour, heure, minute)):
+            call_command("planning_taches", stdout=StringIO())
+        return Notification.objects.filter(genre=Notification.URGENCE)
 
-        e = self.evenement(debut=maintenant + timedelta(days=1), fin=maintenant + timedelta(days=4))
-        for heures, besoin in ((0, 2), (2, 1), (60, 3)):  # le 3e créneau tombe après les 2 jours
+    def test_alerte_seulement_la_veille_a_partir_de_9_h(self):
+        e = self.evenement()  # self.jour, de 10 h à 18 h
+        Creneau.objects.create(evenement=e, debut=e.debut, fin=e.debut + timedelta(hours=2), besoin=2)
+        avant_veille, veille = self.jour - timedelta(days=2), self.jour - timedelta(days=1)
+
+        # Ni 2 jours avant, ni la veille avant 9 h
+        self.assertFalse(self.alertes_a(avant_veille, 18).exists())
+        self.assertFalse(self.alertes_a(veille, 8, 55).exists())
+        # La veille à 9 h : une alerte par membre
+        alertes = self.alertes_a(veille, 9)
+        self.assertEqual(alertes.count(), 3)
+        self.assertIn("Il manque 2 bénévoles pour Marché de Noël", alertes.first().texte)
+        # Puis plus jamais pour cet événement, même le jour même
+        self.alertes_a(veille, 9, 5)
+        self.alertes_a(self.jour, 9)
+        self.assertEqual(alertes.count(), 3)
+
+    def test_une_alerte_par_evenement_meme_avec_des_creneaux_ajoutes(self):
+        e = self.evenement(fin=moment(self.jour + timedelta(days=2), 18))
+        for heures, besoin in ((0, 2), (2, 1), (48, 3)):  # le 3e créneau est le surlendemain
             Creneau.objects.create(evenement=e, debut=e.debut + timedelta(hours=heures),
                                    fin=e.debut + timedelta(hours=heures + 2), besoin=besoin)
-        call_command("planning_taches", stdout=StringIO())
-        alertes = Notification.objects.filter(genre=Notification.URGENCE)
+        veille = self.jour - timedelta(days=1)
+        alertes = self.alertes_a(veille, 9)
         self.assertEqual(alertes.count(), 3)  # une par membre, pas une par créneau
         self.assertIn("Il manque 3 bénévoles pour Marché de Noël", alertes.first().texte)
-        # Ni au passage suivant, ni quand ses autres créneaux entrent dans les 2 jours
-        Creneau.objects.filter(evenement=e).update(debut=maintenant + timedelta(hours=1))
-        call_command("planning_taches", stdout=StringIO())
+
+        # Un créneau ajouté après l'alerte, ou la veille du 3e créneau : pas de nouvelle alerte
+        Creneau.objects.create(evenement=e, debut=e.debut + timedelta(hours=4),
+                               fin=e.debut + timedelta(hours=6), besoin=1)
+        self.alertes_a(veille, 15)
+        self.alertes_a(self.jour + timedelta(days=1), 9)
         self.assertEqual(alertes.count(), 3)
+
+    def test_pas_d_alerte_si_complet_ou_annule(self):
+        complet = self.evenement(titre="Complet")
+        creneau = Creneau.objects.create(evenement=complet, debut=complet.debut, fin=complet.fin, besoin=1)
+        Inscription.objects.create(creneau=creneau, membre=self.bob)
+        annule = self.evenement(titre="Annulé", annule=True)
+        Creneau.objects.create(evenement=annule, debut=annule.debut, fin=annule.fin, besoin=1)
+        self.assertFalse(self.alertes_a(self.jour - timedelta(days=1), 9).exists())
+
+    def test_un_seul_e_mail_pour_les_evenements_du_lendemain(self):
+        for titre, heure in (("Brocante", 8), ("Souper", 19)):
+            e = self.evenement(titre=titre, debut=moment(self.jour, heure), fin=moment(self.jour, heure + 3))
+            Creneau.objects.create(evenement=e, debut=e.debut, fin=e.fin, besoin=1)
+        self.alertes_a(self.jour - timedelta(days=1), 9)
+        destinataires = sorted(m.to[0] for m in mail.outbox)
+        self.assertEqual(destinataires, ["alice@exemple.be", "bob@exemple.be", "chef@exemple.be"])
+        self.assertIn("2 nouveautés", mail.outbox[0].subject)
 
 
 class InvitationsTests(Base):

@@ -5,9 +5,11 @@ Tâches Cron), comme l'envoi des newsletters :
     */5 * * * * cd ~/concorde/src && DJANGO_SETTINGS_MODULE=concorde_site.settings.production \\
         ~/virtualenv/concorde/src/3.11/bin/python manage.py planning_taches >> ~/concorde/src/planning-cron.log 2>&1
 
-1. Alerte « bénévoles manquants » : une seule fois par événement, quand
-   un de ses créneaux incomplets commence dans moins de
-   PLANNING_URGENCE_HEURES (2 jours) ; tous les membres sont prévenus.
+1. Alerte « bénévoles manquants » : la veille, à partir de
+   PLANNING_ALERTE_HEURE (9 h), pour chaque événement dont un créneau
+   incomplet commence le lendemain. Une seule fois par événement ; tous
+   les membres sont prévenus. Les événements du lendemain sont signalés
+   ensemble, donc dans un seul e-mail par membre.
 2. E-mails : les notifications en attente partent groupées, un seul
    e-mail par membre et par passage.
 """
@@ -28,13 +30,17 @@ logger = logging.getLogger("planning")
 
 
 def alerter_creneaux_urgents():
-    """Une seule alerte par événement, même s'il a plusieurs créneaux
-    incomplets : ses créneaux sont tous marqués « alerte envoyée »."""
-    maintenant = timezone.now()
+    """Alerte de la veille. Une seule par événement, même s'il a plusieurs
+    créneaux incomplets ou si des créneaux sont ajoutés après l'alerte :
+    ses créneaux sont tous marqués « alerte envoyée »."""
+    maintenant = timezone.localtime()
+    if maintenant.hour < settings.PLANNING_ALERTE_HEURE:
+        return 0
+    deja_alertes = Creneau.objects.filter(alerte_envoyee=True).values("evenement")
     urgents = (
         Creneau.objects.a_combler()
-        .filter(alerte_envoyee=False, debut__gt=maintenant,
-                debut__lte=maintenant + timedelta(hours=settings.PLANNING_URGENCE_HEURES))
+        .filter(debut__date=maintenant.date() + timedelta(days=1))
+        .exclude(evenement__in=deja_alertes)
         .select_related("evenement")
     )
     par_evenement = defaultdict(list)

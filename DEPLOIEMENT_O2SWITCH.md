@@ -704,15 +704,18 @@ Mise en service : `bash ~/concorde/deploy.sh`. Il crée les tables et le
 canal de discussion « Général ».
 
 **Tâche cron à ajouter** (cPanel → *Tâches Cron*, toutes les 5 minutes),
-comme pour la newsletter. Elle signale les créneaux urgents et envoie les
-e-mails de notification, groupés (un e-mail par membre et par passage) :
+comme pour la newsletter. Elle signale les bénévoles manquants et envoie
+les e-mails de notification, groupés (un e-mail par membre et par passage).
+L'alerte « Il manque x bénévoles » part la veille de l'événement, à partir
+de 9 h (`PLANNING_ALERTE_HEURE`, dans `settings/base.py`), une seule fois
+par événement :
 
 ```
 cd ~/concorde/src && DJANGO_SETTINGS_MODULE=concorde_site.settings.production ~/virtualenv/concorde/src/3.11/bin/python manage.py planning_taches >> ~/concorde/src/planning-cron.log 2>&1
 ```
 
 Sans cette tâche, le planning fonctionne, mais aucun e-mail ne part et les
-créneaux urgents ne sont pas signalés. Les e-mails sont envoyés à l'adresse
+bénévoles manquants ne sont pas signalés. Les e-mails sont envoyés à l'adresse
 de chaque compte : vérifiez que les membres en ont une.
 
 **« Temps réel ».** o2switch n'accepte pas les connexions permanentes
