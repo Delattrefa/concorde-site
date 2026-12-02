@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Nouveau mot de passe{% endblock %}
+
+{% block extra_css %}
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="{% static 'calendrier/css/calendrier.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="page-header fade-target">
+    <div class="wrap">
+        {% if validlink %}
+            <h1>Nouveau mot de passe</h1>
+            <p class="page-header__intro">Choisissez votre nouveau mot de passe, puis tapez-le une seconde fois.</p>
+        {% else %}
+            <h1>Lien non valable</h1>
+            <p class="page-header__intro">Ce lien a expiré ou a déjà servi. Il ne fonctionne plus non plus après une connexion.
+                Si vous avez encore oublié votre mot de passe, demandez un nouveau lien à un responsable.</p>
+            <p><a class="btn btn--primary" href="{% url 'login' %}">Se connecter</a></p>
+        {% endif %}
+    </div>
+</section>
+
+{% if validlink %}
+<section class="calendrier-form wrap" style="max-width: 480px;">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        <p class="form-field__help">Identifiant : <strong>{{ form.user.get_username }}</strong> (ou votre adresse e-mail).</p>
+        <div class="form-field">
+            <label for="{{ form.new_password1.id_for_label }}">Nouveau mot de passe :</label>
+            {{ form.new_password1 }}
+            <div class="form-field__help">{{ form.new_password1.help_text|safe }}</div>
+            {{ form.new_password1.errors }}
+        </div>
+        <div class="form-field">
+            <label for="{{ form.new_password2.id_for_label }}">Confirmation :</label>
+            {{ form.new_password2 }}
+            {{ form.new_password2.errors }}
+        </div>
+        <button type="submit" class="btn btn--primary">Enregistrer mon mot de passe</button>
+    </form>
+</section>
+{% endif %}
+{% endblock %}

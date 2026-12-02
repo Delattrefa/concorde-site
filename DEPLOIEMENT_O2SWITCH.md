@@ -689,6 +689,15 @@ conditions :
 Les membres peuvent désormais se connecter avec leur adresse e-mail ou leur
 identifiant.
 
+**Mot de passe oublié (décembre 2026).** Dans `/django-admin/` →
+*Utilisateurs*, l'action « Envoyer un lien pour choisir un nouveau mot de
+passe » envoie à la personne un lien vers `/mot-de-passe/…`, valable
+3 jours (`PASSWORD_RESET_TIMEOUT`, réglage standard de Django) et à usage
+unique. Rien à installer : mêmes conditions que les invitations (envoi
+d'e-mails et `BASE_URL`). Un échec d'envoi est noté dans
+`django-erreurs.log` (journal `comptes`) et l'administration affiche le lien.
+Aucune page Wagtail ne doit avoir le slug `mot-de-passe`.
+
 ---
 
 ## Planning des membres (octobre 2026)

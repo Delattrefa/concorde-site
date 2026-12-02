@@ -1,7 +1,8 @@
 """
 Tests des invitations : envoi réservé aux super-utilisateurs, lien à usage
 unique et limité dans le temps, compte de simple membre, connexion par
-e-mail.
+e-mail. Tests du lien pour choisir un nouveau mot de passe, envoyé depuis
+l'administration Django.
 
 Lancement : python manage.py test comptes
 """
@@ -9,6 +10,7 @@ import re
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
@@ -138,6 +140,101 @@ class InvitationTests(TestCase):
             reponse = self.client.post(self.ajout, {"email": "nouveau@exemple.be"}, follow=True)
         self.assertContains(reponse, "Transmettez-lui vous-même ce lien personnel")
         self.assertIsNone(InvitationMembre.objects.get().envoyee_le)
+
+
+class LienMotDePasseTests(TestCase):
+    def setUp(self):
+        self.chef = Membre.objects.create_superuser("chef", "chef@exemple.be", "mdp", first_name="Claire", last_name="Dumont")
+        self.lea = Membre.objects.create_user("lea.martin", "lea@exemple.be", "Ancien-mot-de-passe-1", first_name="Léa")
+        self.liste = reverse("admin:auth_user_changelist")
+
+    def envoyer(self, *membres, par=None):
+        self.client.force_login(par or self.chef)
+        reponse = self.client.post(self.liste, {"action": "envoyer_lien_mot_de_passe",
+                                                "_selected_action": [m.pk for m in membres]}, follow=True)
+        self.client.logout()
+        return reponse
+
+    def lien(self):
+        return re.search(r"https?://\S+/mot-de-passe/[\w-]+/[\w-]+/", mail.outbox[-1].body).group(0)
+
+    def chemin(self, lien):
+        return "/" + lien.split("://", 1)[1].split("/", 1)[1]
+
+    def choisir(self, lien, mot_de_passe=MOT_DE_PASSE, confirmation=None):
+        """Ouvre le lien comme un navigateur (Django le remplace par une
+        adresse sans jeton), puis envoie le formulaire."""
+        reponse = self.client.get(self.chemin(lien), follow=True)
+        return self.client.post(reponse.redirect_chain[-1][0], {
+            "new_password1": mot_de_passe, "new_password2": confirmation or mot_de_passe})
+
+    def test_parcours_complet(self):
+        reponse = self.envoyer(self.lea)
+        self.assertContains(reponse, "Lien envoyé à 1 utilisateur(s).")
+        email = mail.outbox[-1]
+        self.assertEqual(email.to, ["lea@exemple.be"])
+        self.assertEqual(email.reply_to, ["chef@exemple.be"])
+        self.assertIn("Claire Dumont vous envoie ce lien", email.body)
+        self.assertIn("Votre identifiant : lea.martin", email.body)
+        lien = self.lien()
+        self.assertIn(lien, email.alternatives[0][0])
+
+        reponse = self.choisir(lien)
+        self.assertRedirects(reponse, reverse("planning:accueil"))
+        self.lea.refresh_from_db()
+        self.assertTrue(self.lea.check_password(MOT_DE_PASSE))
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.lea.pk)  # connectée
+
+        # Le lien ne sert qu'une fois
+        self.client.logout()
+        reponse = self.client.get(self.chemin(lien), follow=True)
+        self.assertContains(reponse, "Lien non valable")
+        self.assertNotContains(reponse, "new_password1")
+
+    def test_mot_de_passe_controle(self):
+        self.envoyer(self.lea)
+        lien = self.lien()
+        self.assertContains(self.choisir(lien, "court"), "trop court")
+        self.assertContains(self.choisir(lien, MOT_DE_PASSE, "Autre-mot-de-passe-2026"), "ne correspondent pas")
+        self.lea.refresh_from_db()
+        self.assertTrue(self.lea.check_password("Ancien-mot-de-passe-1"))
+
+    def test_lien_invente_refuse(self):
+        reponse = self.client.get("/mot-de-passe/MQ/abc-123/", follow=True)
+        self.assertContains(reponse, "Lien non valable")
+
+    def test_reserve_a_ceux_qui_peuvent_modifier_les_utilisateurs(self):
+        equipe = Membre.objects.create_user("equipe", "equipe@exemple.be", "mdp", is_staff=True)
+        equipe.user_permissions.add(Permission.objects.get(codename="view_user"))
+        self.client.force_login(equipe)
+        reponse = self.client.get(self.liste)
+        self.assertEqual(reponse.status_code, 200)
+        self.assertNotContains(reponse, "envoyer_lien_mot_de_passe")
+        self.envoyer(self.lea, par=equipe)
+        self.assertEqual(len(mail.outbox), 0)
+
+        simple_membre = Membre.objects.create_user("membre", "membre@exemple.be", "mdp")
+        self.envoyer(self.lea, par=simple_membre)
+        self.assertEqual(len(mail.outbox), 0)
+
+        # La permission de modifier les utilisateurs suffit
+        equipe.user_permissions.add(Permission.objects.get(codename="change_user"))
+        self.envoyer(self.lea, par=Membre.objects.get(pk=equipe.pk))
+        self.assertEqual(mail.outbox[-1].to, ["lea@exemple.be"])
+
+    def test_compte_desactive_ou_sans_adresse_ignore(self):
+        sans_adresse = Membre.objects.create_user("sans.adresse", "", "mdp")
+        parti = Membre.objects.create_user("parti", "parti@exemple.be", "mdp", is_active=False)
+        reponse = self.envoyer(sans_adresse, parti, self.lea)
+        self.assertEqual([m.to for m in mail.outbox], [["lea@exemple.be"]])
+        self.assertContains(reponse, "Aucun lien envoyé à")
+        self.assertContains(reponse, "sans.adresse")
+
+    def test_erreur_smtp_affiche_le_lien(self):
+        with self.settings(EMAIL_BACKEND="comptes.tests.BoiteEnPanne"):
+            reponse = self.envoyer(self.lea)
+        self.assertContains(reponse, "Transmettez-lui vous-même ce lien personnel")
+        self.assertContains(reponse, "/mot-de-passe/")
 
 
 class BoiteEnPanne:

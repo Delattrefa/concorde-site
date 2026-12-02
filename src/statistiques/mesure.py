@@ -28,6 +28,7 @@ PREFIXES_EXCLUS = (
     "/admin/", "/django-admin/", "/documents/", "/static/", "/media/", "/nl/", "/__debug__/",
     "/planning/",  # espace privé des membres
     "/inscription/",  # le lien d'invitation est personnel
+    "/mot-de-passe/",  # le lien pour choisir un mot de passe aussi
 )
 _RE_ROBOT = re.compile(
     r"bot|crawl|spider|slurp|scrap|fetch|preview|monitor|uptime|headless|lighthouse|"

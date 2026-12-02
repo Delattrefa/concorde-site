@@ -132,5 +132,7 @@ LOGGING = {
         "calendrier": {"handlers": ["fichier"], "level": "ERROR", "propagate": False},
         # E-mails du planning non envoyés
         "planning": {"handlers": ["fichier"], "level": "ERROR", "propagate": False},
+        # E-mails des comptes non envoyés (invitations, liens de mot de passe)
+        "comptes": {"handlers": ["fichier"], "level": "ERROR", "propagate": False},
     },
 }

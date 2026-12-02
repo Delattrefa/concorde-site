@@ -1,11 +1,14 @@
-"""Écran d'inscription d'un membre invité (lien reçu par e-mail)."""
+"""Écran d'inscription d'un membre invité et choix d'un nouveau mot de passe
+(liens reçus par e-mail)."""
 import logging
 
 from django.contrib import messages
 from django.contrib.auth import login
+from django.contrib.auth.views import PasswordResetConfirmView
 from django.core.mail import send_mail
 from django.db import transaction
 from django.shortcuts import redirect, render
+from django.urls import reverse_lazy
 from django.views.decorators.cache import never_cache
 
 from .forms import InscriptionForm
@@ -62,3 +65,21 @@ def _prevenir_inviteur(invitation, membre):
         )
     except Exception:
         logger.exception("Invitation : e-mail à l'inviteur non envoyé")
+
+
+class ChoisirMotDePasseView(PasswordResetConfirmView):
+    """Lien envoyé depuis l'administration Django (action « Envoyer un lien
+    pour choisir un nouveau mot de passe »). Le membre est ensuite connecté."""
+    template_name = "comptes/mot_de_passe.html"
+    post_reset_login = True
+    post_reset_login_backend = "comptes.backends.IdentifiantOuEmailBackend"
+    success_url = reverse_lazy("planning:accueil")
+
+    def form_valid(self, form):
+        reponse = super().form_valid(form)
+        messages.success(
+            self.request,
+            f"Votre nouveau mot de passe est enregistré. Pour vous reconnecter, utilisez votre adresse e-mail "
+            f"ou votre identifiant « {form.user.get_username()} ».",
+        )
+        return reponse

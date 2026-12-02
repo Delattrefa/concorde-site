@@ -1,0 +1,12 @@
+{% autoescape off %}Bonjour{% if membre.first_name %} {{ membre.first_name }}{% endif %},
+
+{{ envoye_par }} vous envoie ce lien pour choisir un nouveau mot de passe sur le site de La Concorde asbl :
+{{ lien }}
+
+Votre identifiant : {{ membre.get_username }} (vous pouvez aussi vous connecter avec votre adresse e-mail).
+
+Ce lien est personnel et ne sert qu'une fois. Il est valable {{ jours }} jour{{ jours|pluralize }}, et ne fonctionne plus si vous vous connectez avant de l'utiliser.
+Si vous n'avez rien demandé, ignorez simplement cet e-mail : votre mot de passe actuel reste valable.
+
+— La Concorde asbl
+{% endautoescape %}

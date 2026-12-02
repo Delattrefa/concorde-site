@@ -12,6 +12,7 @@ from wagtail.documents import urls as wagtaildocs_urls
 from search import views as search_views
 from news import views as news_views
 from media_gallery import views as media_gallery_views
+from comptes import views as comptes_views
 
 def favicon_ico(request):
     """Certains navigateurs et robots demandent /favicon.ico directement."""
@@ -66,6 +67,9 @@ urlpatterns = [
     path("deconnexion/", auth_views.LogoutView.as_view(), name="logout"),
     # Création du compte d'un membre invité (lien personnel reçu par e-mail)
     path("inscription/", include("comptes.urls")),
+    # Choix d'un nouveau mot de passe (lien envoyé depuis l'administration Django)
+    path("mot-de-passe/<uidb64>/<token>/", comptes_views.ChoisirMotDePasseView.as_view(),
+         name="mot_de_passe_choisir"),
 ]
 
 

@@ -770,6 +770,19 @@
     <li>Le compte créé est un compte de <strong>simple membre</strong> : son identifiant est « prénom.nom » et il peut aussi se connecter avec son adresse e-mail. Pour lui donner plus de droits, voir « Attribuer les droits » ci-dessous.</li>
   </ul>
 
+  <h2>Mot de passe oublié</h2>
+  <p>Envoyez à la personne un lien pour qu'elle choisisse elle-même un nouveau mot de passe, que personne d'autre ne connaîtra. Réservé aux <strong>super-utilisateurs</strong> et aux comptes autorisés à modifier les utilisateurs.</p>
+  <ol class="etapes">
+    <li><em>Authentification et autorisation → Utilisateurs</em> : retrouvez la personne avec la recherche (nom, prénom, identifiant ou adresse e-mail).</li>
+    <li>Cochez sa ligne, choisissez « <strong>Envoyer un lien pour choisir un nouveau mot de passe</strong> » dans le menu « Action », puis cliquez sur <strong>Envoyer</strong>.</li>
+    <li>Elle reçoit un e-mail avec le lien et son identifiant ; en répondant, elle vous écrit. Après avoir choisi son mot de passe, elle est connectée.</li>
+  </ol>
+  <ul>
+    <li>Le lien est valable <strong>3 jours</strong> et ne sert qu'une fois. Il ne fonctionne plus non plus si elle se connecte avant de l'utiliser : renvoyez-en un si besoin.</li>
+    <li>Aucun lien ne part vers un compte désactivé ou sans adresse e-mail : le site le signale. Complétez l'adresse sur sa fiche, ou définissez vous-même un mot de passe provisoire (bouton « Réinitialiser le mot de passe » sur sa fiche).</li>
+    <li>Si l'e-mail n'a pas pu partir, le site affiche le lien : transmettez-le vous-même à la personne (à elle seule).</li>
+  </ul>
+
   <h2>Créer un compte à la main</h2>
   <p>À réserver aux cas particuliers (personne sans adresse e-mail…) :</p>
   <ol class="etapes">
@@ -827,7 +840,7 @@
   <h3>« Les messages du formulaire de contact n'arrivent pas. »</h3>
   <p>Regardez d'abord dans les <strong>spams</strong>. Vérifiez ensuite dans Wagtail (<em>Pages → Contact → Modifier → Notification par e-mail</em>) que l'adresse du destinataire est correcte et que la page est bien <strong>publiée</strong>. Les messages restent de toute façon consultables dans <em>Formulaires</em> : aucune demande n'est perdue. Si le problème persiste, prévenez le responsable technique du site (réglages d'envoi chez l'hébergeur).</p>
   <h3>« J'ai oublié mon mot de passe. »</h3>
-  <p>Demandez à un responsable : il peut définir un nouveau mot de passe depuis votre fiche dans l'administration Django. Un mot de passe doit compter au moins <strong>10 caractères</strong>, ne pas être composé uniquement de chiffres, ni être trop courant ou trop proche de votre nom ou de votre e-mail.</p>
+  <p>Demandez à un responsable : depuis l'administration Django, il vous envoie par e-mail un lien pour choisir vous-même un nouveau mot de passe (voir « Mot de passe oublié », chapitre 12). Le lien est valable 3 jours. Un mot de passe doit compter au moins <strong>10 caractères</strong>, ne pas être composé uniquement de chiffres, ni être trop courant ou trop proche de votre nom ou de votre e-mail.</p>
   <h3>« La page affiche “Connexion bloquée”. »</h3>
   <p>Après <strong>5 mots de passe erronés</strong>, le site bloque les connexions depuis votre adresse pendant <strong>15 minutes</strong>, pour empêcher un robot d'essayer des mots de passe en série. Patientez, puis réessayez avec le bon mot de passe. Les personnes qui utilisent la même connexion Internet (par exemple la wifi de la salle) sont bloquées en même temps. En cas d'urgence, un responsable peut lever le blocage (voir le guide de déploiement).</p>
 
