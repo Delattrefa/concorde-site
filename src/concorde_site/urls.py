@@ -2,7 +2,9 @@ from django.conf import settings
 from django.urls import include, path
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
+from django.http import HttpResponse
 from django.shortcuts import redirect
+from django.views.decorators.cache import cache_control
 from django.templatetags.static import static as url_statique
 
 from wagtail.admin import urls as wagtailadmin_urls
@@ -19,8 +21,42 @@ def favicon_ico(request):
     return redirect(url_statique("img/favicon.ico"))
 
 
+# Pages sans intérêt pour un moteur de recherche, ou infinies (mois et jours
+# du calendrier, formulaires, espaces réservés). Moins de passages de robots,
+# moins de requêtes : o2switch limite les requêtes simultanées (erreur 508).
+# « Crawl-delay » (secondes entre deux pages) est suivi par Bing et la
+# plupart des robots, pas par Google.
+ROBOTS_TXT = """User-agent: *
+Disallow: /admin/
+Disallow: /django-admin/
+Disallow: /planning/
+Disallow: /theatre/
+Disallow: /recherche/
+Disallow: /calendrier/1
+Disallow: /calendrier/2
+Disallow: /calendrier/aller-a/
+Disallow: /calendrier/activite/ajouter/
+Disallow: /calendrier/reservation
+Disallow: /connexion/
+Disallow: /deconnexion/
+Disallow: /inscription/
+Disallow: /mot-de-passe/
+Disallow: /nl/
+Disallow: /ajouter-actualite/
+Disallow: /modifier-actualite/
+Disallow: /supprimer-actualite/
+Crawl-delay: 10
+"""
+
+
+@cache_control(public=True, max_age=86400)
+def robots_txt(request):
+    return HttpResponse(ROBOTS_TXT, content_type="text/plain; charset=utf-8")
+
+
 urlpatterns = [
     path("favicon.ico", favicon_ico),
+    path("robots.txt", robots_txt),
     path("nl/", include("newsletter.urls")),
     path("django-admin/", admin.site.urls),
     path("admin/", include(wagtailadmin_urls)),

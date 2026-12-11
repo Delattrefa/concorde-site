@@ -37,7 +37,12 @@
 
     {# ---------- Barre de navigation mois / année ---------- #}
     <div class="calendrier__nav">
-        <a class="calendrier__nav-btn" href="{% url 'calendrier:mois' annee_precedente mois_precedent %}" aria-label="Mois précédent">&larr;</a>
+        {# rel="nofollow" : les robots ne parcourent pas les mois un à un #}
+        {% if precedent_consultable %}
+            <a class="calendrier__nav-btn" href="{% url 'calendrier:mois' annee_precedente mois_precedent %}" rel="nofollow" aria-label="Mois précédent">&larr;</a>
+        {% else %}
+            <span class="calendrier__nav-btn calendrier__nav-btn--inactif" aria-hidden="true">&larr;</span>
+        {% endif %}
 
         <form action="{% url 'calendrier:aller_a_mois' %}" method="post" class="calendrier__nav-form">
             {% csrf_token %}
@@ -54,7 +59,11 @@
             <button type="submit" class="btn btn--secondary">Afficher</button>
         </form>
 
-        <a class="calendrier__nav-btn" href="{% url 'calendrier:mois' annee_suivante mois_suivant %}" aria-label="Mois suivant">&rarr;</a>
+        {% if suivant_consultable %}
+            <a class="calendrier__nav-btn" href="{% url 'calendrier:mois' annee_suivante mois_suivant %}" rel="nofollow" aria-label="Mois suivant">&rarr;</a>
+        {% else %}
+            <span class="calendrier__nav-btn calendrier__nav-btn--inactif" aria-hidden="true">&rarr;</span>
+        {% endif %}
 
         {# Mois en cours, avec défilement jusqu'à la case du jour #}
         <a class="calendrier__nav-btn calendrier__nav-btn--texte" href="{% url 'calendrier:mois_courant' %}#aujourdhui">Aujourd'hui</a>
@@ -124,7 +133,7 @@
                                 {% endif %}
 
                                 <a class="calendrier__case-ajouter"
-                                   href="{% url 'calendrier:jour_action' annee mois jour.numero %}"
+                                   href="{% url 'calendrier:jour_action' annee mois jour.numero %}" rel="nofollow"
                                    title="{% if est_administrateur %}Ajouter une activité ou une réservation ce jour{% elif user.is_authenticated %}Ajouter une activité ce jour{% else %}Demander la réservation de la salle ce jour{% endif %}"
                                    aria-label="{% if user.is_authenticated %}Ajouter une activité le {{ jour.date|date:'d/m/Y' }}{% else %}Demander une réservation le {{ jour.date|date:'d/m/Y' }}{% endif %}">+</a>
                             </td>

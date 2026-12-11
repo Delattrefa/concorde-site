@@ -209,6 +209,42 @@ class PermissionsTests(TestCase):
         self.assertContains(reponse, lien, count=1)
         self.assertContains(reponse, 'id="aujourdhui"', count=1)
 
+    # ── Limites du calendrier public (robots) ─────────────────────────────
+
+    def test_mois_lointains_refuses_aux_visiteurs(self):
+        """Sans limite, un robot suit « Mois suivant » à l'infini."""
+        annee = date.today().year
+        for an in (annee - 3, annee + 4, 2087):
+            with self.subTest(annee=an):
+                self.assertEqual(self.client.get(reverse("calendrier:mois", args=[an, 6])).status_code, 404)
+                self.assertEqual(
+                    self.client.get(reverse("calendrier:jour_action", args=[an, 6, 1])).status_code, 404)
+        for an in (annee - 2, annee, annee + 3):
+            with self.subTest(annee=an):
+                self.assertEqual(self.client.get(reverse("calendrier:mois", args=[an, 6])).status_code, 200)
+
+    def test_fleches_au_bout_du_calendrier_public(self):
+        annee = date.today().year
+        dernier = self.client.get(reverse("calendrier:mois", args=[annee + 3, 12]))
+        self.assertNotContains(dernier, reverse("calendrier:mois", args=[annee + 4, 1]))
+        self.assertContains(dernier, "calendrier__nav-btn--inactif", count=1)
+        premier = self.client.get(reverse("calendrier:mois", args=[annee - 2, 1]))
+        self.assertNotContains(premier, reverse("calendrier:mois", args=[annee - 3, 12]))
+        # Liens de navigation et des jours : les robots ne les suivent pas
+        reponse = self.client.get(self._url_mois())
+        self.assertNotContains(reponse, "calendrier__nav-btn--inactif")
+        self.assertContains(reponse, 'aria-label="Mois suivant"')
+        self.assertContains(reponse, 'rel="nofollow" aria-label="Mois suivant"')
+
+    def test_membre_connecte_sans_limite(self):
+        self.client.force_login(self.autre_membre)
+        annee = date.today().year
+        reponse = self.client.get(reverse("calendrier:mois", args=[annee + 4, 1]))
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, reverse("calendrier:mois", args=[annee + 4, 2]))
+        self.assertEqual(
+            self.client.get(reverse("calendrier:jour_action", args=[annee - 5, 6, 1])).status_code, 302)
+
     # ── Ajout d'une activité ──────────────────────────────────────────────
 
     def test_ajout_activite_reserve_aux_membres(self):

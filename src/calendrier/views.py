@@ -60,6 +60,22 @@ LIMITE_DEMANDES_PAR_IP = 5
 logger = logging.getLogger(__name__)
 
 
+# Mois ouverts aux visiteurs non connectés : ceux de la liste des années
+# (2 ans avant, 3 ans après l'année en cours). Au-delà, erreur 404 : sans
+# limite, les robots suivent « Mois suivant » à l'infini et épuisent la
+# limite de requêtes simultanées d'o2switch (erreur 508).
+ANNEES_AVANT, ANNEES_APRES = 2, 3
+
+
+def annees_consultables():
+    annee = date.today().year
+    return range(annee - ANNEES_AVANT, annee + ANNEES_APRES + 1)
+
+
+def mois_consultable(user, annee):
+    return user.is_authenticated or annee in annees_consultables()
+
+
 def _est_administrateur(user):
     """Fonction de test utilisée par user_passes_test / UserPassesTestMixin :
     seul le personnel (is_staff) peut administrer les réservations."""
@@ -88,6 +104,8 @@ class CalendrierMoisView(View):
         # désactivé, ou saisie manuelle d'URL) plutôt que de planter.
         if not 1 <= mois <= 12:
             annee, mois = mois_adjacent(annee, 1, (mois - 1))
+        if not mois_consultable(request.user, annee):
+            raise Http404("Mois hors du calendrier public.")
 
         semaines = construire_semaines_du_mois(annee, mois, request.user)
 
@@ -105,9 +123,11 @@ class CalendrierMoisView(View):
             "mois_precedent": mois_precedent,
             "annee_suivante": annee_suivante,
             "mois_suivant": mois_suivant,
+            "precedent_consultable": mois_consultable(request.user, annee_precedente),
+            "suivant_consultable": mois_consultable(request.user, annee_suivante),
             # Pour les listes déroulantes de navigation rapide
             "liste_mois": MONTHS,  # dict {1: "janvier", 2: "février", ...}
-            "liste_annees": range(aujourdhui.year - 2, aujourdhui.year + 4),
+            "liste_annees": annees_consultables(),
             "est_administrateur": _est_administrateur(request.user),
             "nb_demandes_en_attente": (
                 Reservation.objects.filter(statut=Reservation.STATUT_ATTENTE).count()
@@ -144,6 +164,8 @@ def jour_action(request, annee, mois, jour):
         date_cible = date(annee, mois, jour)
     except ValueError:
         raise PermissionDenied("Date invalide.")
+    if not mois_consultable(request.user, annee):
+        raise Http404("Jour hors du calendrier public.")
 
     date_str = date_cible.isoformat()
 

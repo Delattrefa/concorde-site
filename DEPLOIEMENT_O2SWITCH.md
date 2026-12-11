@@ -818,6 +818,49 @@ supprimer. L'ancien contenu de la page Info reste dans son historique de révisi
 
 ---
 
+## Limiter les requêtes (erreur 508)
+
+o2switch limite le nombre de requêtes traitées **en même temps** par le
+site (« processus d'entrée » : pages Django, tâches cron, sessions SSH).
+Au-delà, les visiteurs reçoivent une erreur 508. cPanel → *Utilisation des
+ressources* indique combien de fois la limite a été atteinte.
+
+Déjà en place dans le code (décembre 2026) :
+
+- **`/robots.txt`** (servi par le site, `concorde_site/urls.py`) : les robots
+  d'indexation ne parcourent ni les mois et jours du calendrier, ni les
+  formulaires, la recherche, l'administration, le planning ou le théâtre.
+  `Crawl-delay: 10` leur demande 10 secondes entre deux pages (suivi par
+  Bing et la plupart des robots, pas par Google). Le calendrier du mois en
+  cours et les fiches d'activité restent indexables.
+- **Calendrier public borné** : sans connexion, seuls les mois de 2 ans
+  avant à 3 ans après l'année en cours s'affichent (`ANNEES_AVANT` et
+  `ANNEES_APRES` dans `calendrier/views.py`) ; au-delà, erreur 404. Les liens
+  de navigation et des cases portent `rel="nofollow"`. Avant, un robot pouvait
+  suivre « Mois suivant » à l'infini.
+- **Planning** : suivi des discussions espacé et mis en pause, verrou du cron
+  (voir « Planning des membres »).
+
+À vérifier sur le serveur si les dépassements continuent :
+
+1. **Qui fait les requêtes** : cPanel → *Visiteurs* ou *Journaux d'accès
+   bruts*. Un robot abusif (souvent un robot d'IA ou de référencement) peut
+   être refusé par Apache, avant Django, dans `~/public_html/.htaccess` :
+
+   ```
+   RewriteEngine On
+   RewriteCond %{HTTP_USER_AGENT} (NomDuRobot1|NomDuRobot2) [NC]
+   RewriteRule .* - [F,L]
+   ```
+
+   Remplacer les noms par ceux relevés dans les journaux ; ne jamais y mettre
+   Googlebot ou bingbot.
+2. **Médias** : `SERVE_MEDIA` doit valoir `0` dans `.env`, sinon chaque photo
+   passe par Django.
+3. **Tâches cron décalées** : newsletter à `*/5`, planning à `2-59/5`, pour
+   qu'elles ne démarrent pas à la même minute.
+4. **Sessions SSH** : les fermer après usage.
+
 ## Dépannage
 
 | Symptôme | Cause probable / solution |
@@ -837,7 +880,7 @@ supprimer. L'ancien contenu de la page Info reste dans son historique de révisi
 | Un administrateur ne voit plus certaines images dans Wagtail | Images rangées directement dans *Root* ou *Calendrier* : réservées aux super-utilisateurs depuis la protection des signatures. Les déplacer dans une autre collection (ex. « images du site »). |
 | Partage Facebook/WhatsApp sans aperçu, liens en `http://localhost/...` | Adresse du site non réglée dans Wagtail : *Paramètres* → *Sites* → `www.la-concorde.be`, port `443`. Puis https://developers.facebook.com/tools/debug/ → *Récupérer à nouveau* pour les actualités déjà partagées. |
 | Activité ou location absente de l'agenda Google | Voir `django-erreurs.log` (lignes « Agenda Google »). « invalid_grant » : clé JSON supprimée ou mauvais fichier. « unauthorized_client » : délégation au niveau du domaine pas encore active ou mal réglée (étape 4 bis). « 403 » / « 404 » : agenda non partagé avec l'adresse du robot (droit « Apporter des modifications aux événements ») ou mauvais `GOOGLE_AGENDA_ID`. Puis `python manage.py synchroniser_agenda_google`. |
-| Erreur 508 « Resource Limit Is Reached » | Limite d'o2switch atteinte. cPanel → *Utilisation des ressources* indique laquelle. « Processus d'entrée » : trop de requêtes en même temps (pages du planning restées ouvertes, robots, tâches cron qui se chevauchent). Vérifier que le site est à jour (`deploy.sh`) et chercher les processus en cours : `ps -u "$USER" -o pid,etime,rss,args \| grep -E "manage.py\|Passenger"`. |
+| Erreur 508 « Resource Limit Is Reached » | Limite d'o2switch atteinte. cPanel → *Utilisation des ressources* indique laquelle. « Processus d'entrée » : trop de requêtes en même temps (pages du planning restées ouvertes, robots, tâches cron qui se chevauchent). Voir « Limiter les requêtes (erreur 508) ». Vérifier que le site est à jour (`deploy.sh`) et chercher les processus en cours : `ps -u "$USER" -o pid,etime,rss,args \| grep -E "manage.py\|Passenger"`. |
 | Modifications non visibles | `touch ~/concorde/src/tmp/restart.txt`, ou bouton *Restart* dans Setup Python App. |
 
 Sauvegardes : o2switch sauvegarde le compte chaque jour (outil *JetBackup*

@@ -53,6 +53,9 @@
     font-weight: 600;
 }
 .calendrier__nav-btn:hover { background: var(--color-primary); color: #fff; }
+/* Flèche au bout du calendrier public (visiteurs non connectés) */
+.calendrier__nav-btn--inactif,
+.calendrier__nav-btn--inactif:hover { background: #f4f1ee; color: #c9bdb3; cursor: default; }
 
 .calendrier__nav-form {
     display: flex;
