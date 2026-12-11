@@ -12,8 +12,14 @@ Tâches Cron), comme l'envoi des newsletters :
    ensemble, donc dans un seul e-mail par membre.
 2. E-mails : les notifications en attente partent groupées, un seul
    e-mail par membre et par passage.
+
+Un verrou fichier empêche deux passages de tourner en même temps (envoi
+lent) : le second s'arrête aussitôt, sans rien faire. Il ne chargerait
+pas inutilement le serveur et n'enverrait pas deux fois les mêmes e-mails.
 """
+import fcntl
 import logging
+import os
 from collections import defaultdict
 from datetime import timedelta
 
@@ -91,10 +97,29 @@ def envoyer_emails():
     return envoyes
 
 
+def chemin_verrou():
+    dossier = os.path.join(settings.BASE_DIR, "tmp")
+    os.makedirs(dossier, exist_ok=True)
+    return os.path.join(dossier, "planning-taches.lock")
+
+
 class Command(BaseCommand):
     help = "Alertes des créneaux urgents et envoi groupé des notifications du planning par e-mail."
 
     def handle(self, *args, **options):
+        # Libéré par le système si le processus s'arrête brutalement
+        with open(chemin_verrou(), "w") as verrou:
+            try:
+                fcntl.flock(verrou, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                logger.info("Planning : passage précédent encore en cours, rien n'est fait.")
+                return
+            try:
+                self.traiter()
+            finally:
+                fcntl.flock(verrou, fcntl.LOCK_UN)
+
+    def traiter(self):
         urgents = alerter_creneaux_urgents()
         envoyes = envoyer_emails()
         if urgents or envoyes:

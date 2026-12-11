@@ -725,17 +725,30 @@ cd ~/concorde/src && DJANGO_SETTINGS_MODULE=concorde_site.settings.production ~/
 
 Sans cette tâche, le planning fonctionne, mais aucun e-mail ne part et les
 bénévoles manquants ne sont pas signalés. Les e-mails sont envoyés à l'adresse
-de chaque compte : vérifiez que les membres en ont une.
+de chaque compte : vérifiez que les membres en ont une. Si un passage dure
+plus de 5 minutes (serveur d'envoi lent), le suivant s'arrête aussitôt sans
+rien faire (verrou `src/tmp/planning-taches.lock`) : pas de processus en
+trop, pas d'e-mail en double.
 
 **« Temps réel ».** o2switch n'accepte pas les connexions permanentes
-(WebSocket). Une discussion ouverte interroge donc le serveur toutes les
-5 secondes, et la pastille des notifications chaque minute. C'est sans
-souci pour quelques dizaines de membres.
+(WebSocket). Une page de discussion ou d'événement ouverte interroge donc le
+serveur, et chaque page du planning met à jour la pastille des notifications
+chaque minute. Pour ménager la limite de requêtes simultanées d'o2switch
+(erreur 508) :
+
+- les nouveaux messages sont demandés toutes les 5 secondes pendant
+  2 minutes après un message, puis toutes les 30 secondes ;
+- rien n'est demandé quand l'onglet est caché, ni après 30 minutes sans
+  action de la personne (souris, clavier, défilement) ; tout reprend dès
+  qu'elle revient sur la page ;
+- après une erreur (508, panne, session expirée), les essais s'espacent
+  jusqu'à 5 minutes.
 
 **Responsables.** Sont responsables les comptes « Statut équipe », ou ceux
 qui ont la permission « Planning des membres | Événement du planning |
-Peut gérer le planning (responsable) ». Alerte « bénévoles manquants » : une
-seule par événement, `PLANNING_URGENCE_HEURES` (48 h) avant, dans `settings/base.py`.
+Peut gérer le planning (responsable) ». `PLANNING_URGENCE_HEURES` (48 h,
+dans `settings/base.py`) ne règle plus que l'étiquette « Urgent » des
+créneaux ; l'alerte « bénévoles manquants » part la veille (voir plus haut).
 
 ---
 
@@ -824,6 +837,7 @@ supprimer. L'ancien contenu de la page Info reste dans son historique de révisi
 | Un administrateur ne voit plus certaines images dans Wagtail | Images rangées directement dans *Root* ou *Calendrier* : réservées aux super-utilisateurs depuis la protection des signatures. Les déplacer dans une autre collection (ex. « images du site »). |
 | Partage Facebook/WhatsApp sans aperçu, liens en `http://localhost/...` | Adresse du site non réglée dans Wagtail : *Paramètres* → *Sites* → `www.la-concorde.be`, port `443`. Puis https://developers.facebook.com/tools/debug/ → *Récupérer à nouveau* pour les actualités déjà partagées. |
 | Activité ou location absente de l'agenda Google | Voir `django-erreurs.log` (lignes « Agenda Google »). « invalid_grant » : clé JSON supprimée ou mauvais fichier. « unauthorized_client » : délégation au niveau du domaine pas encore active ou mal réglée (étape 4 bis). « 403 » / « 404 » : agenda non partagé avec l'adresse du robot (droit « Apporter des modifications aux événements ») ou mauvais `GOOGLE_AGENDA_ID`. Puis `python manage.py synchroniser_agenda_google`. |
+| Erreur 508 « Resource Limit Is Reached » | Limite d'o2switch atteinte. cPanel → *Utilisation des ressources* indique laquelle. « Processus d'entrée » : trop de requêtes en même temps (pages du planning restées ouvertes, robots, tâches cron qui se chevauchent). Vérifier que le site est à jour (`deploy.sh`) et chercher les processus en cours : `ps -u "$USER" -o pid,etime,rss,args \| grep -E "manage.py\|Passenger"`. |
 | Modifications non visibles | `touch ~/concorde/src/tmp/restart.txt`, ou bouton *Restart* dans Setup Python App. |
 
 Sauvegardes : o2switch sauvegarde le compte chaque jour (outil *JetBackup*

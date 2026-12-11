@@ -30,6 +30,7 @@ from .models import (
     Sondage,
     Vote,
 )
+from . import services
 from .services import decouper, dates_repetees, rendre_message
 
 Membre = get_user_model()
@@ -470,6 +471,22 @@ class NotificationsTests(Base):
         self.assertTrue(notification.lue)
         self.client.post(reverse("planning:notifications_tout_lu"))
         self.assertEqual(self.client.get(reverse("planning:notifications_compte")).json()["non_lues"], 0)
+
+    def test_passage_deja_en_cours(self):
+        """Un passage du cron lancé pendant le précédent ne fait rien :
+        pas d'e-mail en double ; tout part au passage suivant."""
+        import fcntl
+        from planning.management.commands.planning_taches import chemin_verrou
+        services.notifier([self.bob], Notification.INVITATION, "Bob est invité", "/planning/")
+        with open(chemin_verrou(), "w") as verrou:
+            fcntl.flock(verrou, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            try:
+                call_command("planning_taches", stdout=StringIO())
+            finally:
+                fcntl.flock(verrou, fcntl.LOCK_UN)
+        self.assertEqual(len(mail.outbox), 0)
+        call_command("planning_taches", stdout=StringIO())
+        self.assertEqual([m.to for m in mail.outbox], [["bob@exemple.be"]])
 
     def test_message_non_envoye_par_email_par_defaut(self):
         canal = Canal.objects.get(nom="Général")

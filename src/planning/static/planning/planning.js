@@ -1,17 +1,77 @@
 /*
  * Planning des membres — La Concorde asbl
- * - Discussions : envoi sans rechargement et arrivée des nouveaux messages
- *   (interrogation du serveur toutes les 5 secondes, page visible
- *   seulement : o2switch n'accepte pas les connexions permanentes) ;
+ * - Discussions : envoi sans rechargement et arrivée des nouveaux messages.
+ *   o2switch n'accepte pas les connexions permanentes : la page interroge
+ *   le serveur, toutes les 5 secondes pendant une conversation, toutes les
+ *   30 secondes sinon ;
  * - Mentions : « @ » propose la liste des membres ;
  * - Pastille des notifications non lues, mise à jour chaque minute ;
+ * - Ménager le serveur (limite de requêtes simultanées chez o2switch) :
+ *   rien n'est demandé quand l'onglet est caché ou après 30 minutes sans
+ *   action de la personne, et les essais s'espacent après une erreur
+ *   (508 « limite atteinte », panne, session expirée).
  * - Formulaire de sondage : champs selon le type, lignes supplémentaires.
  */
 (function () {
     "use strict";
 
-    var DELAI_MESSAGES = 5000;
+    var DELAI_CONVERSATION = 5000;       // pendant 2 minutes après un nouveau message
+    var DUREE_CONVERSATION = 2 * 60000;
+    var DELAI_CALME = 30000;             // le reste du temps
     var DELAI_NOTIFICATIONS = 60000;
+    var ARRET_INACTIVITE = 30 * 60000;   // plus aucune requête ensuite
+    var DELAI_ERREUR_MAX = 5 * 60000;
+
+    // --- Interrogations régulières du serveur ---------------------------------
+
+    var derniereActivite = Date.now();
+    var reveils = [];
+
+    function enPause() {
+        return document.hidden || Date.now() - derniereActivite > ARRET_INACTIVITE;
+    }
+
+    // Une action de la personne relance les interrogations en pause
+    function activite() {
+        derniereActivite = Date.now();
+        if (!document.hidden) reveils.forEach(function (reveil) { reveil(); });
+    }
+    ["pointerdown", "pointermove", "keydown", "touchstart", "wheel", "focus"].forEach(function (nom) {
+        window.addEventListener(nom, activite, { passive: true });
+    });
+    document.addEventListener("scroll", activite, { capture: true, passive: true });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) activite(); });
+
+    /* Appelle tache(fin) régulièrement ; la tâche appelle fin(true) si la
+       requête a réussi, fin(false) sinon. Une seule requête à la fois. */
+    function interroger(tache, delaiNormal) {
+        var minuterie = null, enCours = false, erreurs = 0;
+        function planifier() {
+            clearTimeout(minuterie);
+            minuterie = null;
+            if (enPause()) return;   // reprise par activite()
+            var delai = delaiNormal();
+            if (erreurs) {
+                // 2, 4, 8… fois plus long, avec un peu de hasard pour que
+                // toutes les pages ne reviennent pas en même temps
+                delai = Math.min(delai * Math.pow(2, erreurs), DELAI_ERREUR_MAX) * (0.8 + Math.random() * 0.4);
+            }
+            minuterie = setTimeout(lancer, delai);
+        }
+        function lancer() {
+            clearTimeout(minuterie);
+            minuterie = null;
+            if (enCours || enPause()) return;
+            enCours = true;
+            tache(function (reussie) {
+                enCours = false;
+                erreurs = reussie ? 0 : Math.min(erreurs + 1, 10);
+                planifier();
+            });
+        }
+        reveils.push(function () { if (minuterie === null && !enCours) lancer(); });
+        planifier();
+    }
 
     function csrf(form) {
         var champ = form.querySelector("input[name=csrfmiddlewaretoken]");
@@ -143,7 +203,7 @@
         var url = bloc.dataset.url;
         var dernier = parseInt(bloc.dataset.dernier || "0", 10);
         var maj = bloc.dataset.maj || "";
-        var enCours = false;
+        var dernierNouveau = Date.now();
 
         function enBas() {
             return liste.scrollHeight - liste.scrollTop - liste.clientHeight < 60;
@@ -177,25 +237,31 @@
             });
             if (d.maj) maj = d.maj;
         }
-        function recharger() {
-            if (enCours || document.hidden) return;
-            enCours = true;
+        function recharger(fin) {
             var premier = liste.querySelector(".pl-message[data-id]");
             var requete = "?apres=" + dernier;
             if (premier && maj) {
                 requete += "&premier=" + premier.dataset.id + "&maj=" + encodeURIComponent(maj);
             }
             fetch(url + requete, { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
-                .then(function (r) { return r.ok ? r.json() : { messages: [] }; })
-                .then(function (d) { actualiser(d); ajouter(d.messages || []); })
-                .catch(function () {})
-                .finally(function () { enCours = false; });
+                .then(function (r) {
+                    if (!r.ok) throw new Error(r.status);
+                    return r.json();   // échoue aussi si la session a expiré (page de connexion)
+                })
+                .then(function (d) {
+                    actualiser(d);
+                    if ((d.messages || []).length) dernierNouveau = Date.now();
+                    ajouter(d.messages || []);
+                    fin(true);
+                })
+                .catch(function () { fin(false); });
         }
 
         liste.querySelectorAll(".pl-message[data-id]").forEach(function (div) { ajouterActions(div, form); });
         liste.scrollTop = liste.scrollHeight;
-        setInterval(recharger, DELAI_MESSAGES);
-        document.addEventListener("visibilitychange", recharger);
+        interroger(recharger, function () {
+            return Date.now() - dernierNouveau < DUREE_CONVERSATION ? DELAI_CONVERSATION : DELAI_CALME;
+        });
 
         form.addEventListener("submit", function (e) {
             e.preventDefault();
@@ -212,6 +278,7 @@
                 .then(function (d) {
                     if (d.message) {
                         zone.value = "";
+                        dernierNouveau = Date.now();
                         ajouter([d.message]);
                         liste.scrollTop = liste.scrollHeight;
                     }
@@ -306,19 +373,21 @@
         var source = document.querySelector("[data-planning-notifications]");
         if (!source) return;
         var url = source.dataset.planningNotifications;
-        setInterval(function () {
-            if (document.hidden) return;
+        interroger(function (fin) {
             fetch(url, { credentials: "same-origin" })
-                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (r) {
+                    if (!r.ok) throw new Error(r.status);
+                    return r.json();
+                })
                 .then(function (d) {
-                    if (!d) return;
                     document.querySelectorAll("[data-compteur-notifications]").forEach(function (el) {
                         el.textContent = d.non_lues;
                         el.hidden = !d.non_lues;
                     });
+                    fin(true);
                 })
-                .catch(function () {});
-        }, DELAI_NOTIFICATIONS);
+                .catch(function () { fin(false); });
+        }, function () { return DELAI_NOTIFICATIONS; });
     }
 
     // --- Formulaire de sondage --------------------------------------------------
