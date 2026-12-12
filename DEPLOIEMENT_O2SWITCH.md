@@ -869,8 +869,10 @@ Déjà en place dans le code (décembre 2026) :
    Googlebot ou bingbot.
 2. **Médias** : `SERVE_MEDIA` doit valoir `0` dans `.env`, sinon chaque photo
    passe par Django.
-3. **Tâches cron décalées** : newsletter à `*/5`, planning à `2-59/5`, pour
-   qu'elles ne démarrent pas à la même minute.
+3. **Tâches cron décalées** : newsletter à `*/5`, planning 2 minutes plus
+   tard, pour qu'elles ne démarrent pas à la même minute. cPanel refuse la
+   notation `2-59/5` : dans la colonne *Minute* du planning, écrire
+   `2,7,12,17,22,27,32,37,42,47,52,57`.
 4. **Sessions SSH** : les fermer après usage.
 
 ## Dépannage
