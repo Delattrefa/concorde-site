@@ -51,9 +51,25 @@ elif DB_ENGINE == "mysql":
             "PORT": os.environ.get("DB_PORT", "3306"),
             "OPTIONS": {
                 "charset": "utf8mb4",
+                # Délais maximaux (secondes). Sans eux, une requête attend sans
+                # fin une base bloquée (sauvegarde ou maintenance de nuit, table
+                # verrouillée) : les requêtes suivantes s'empilent et occupent
+                # les 80 « processus d'entrée » d'o2switch (erreur 508, décembre
+                # 2026). Avec eux, la requête échoue, le visiteur voit une erreur
+                # passagère et le site repart seul.
+                "connect_timeout": int(os.environ.get("DB_CONNECT_TIMEOUT", "10")),
+                "read_timeout": int(os.environ.get("DB_READ_TIMEOUT", "60")),
+                "write_timeout": int(os.environ.get("DB_WRITE_TIMEOUT", "60")),
                 # Mode strict : une valeur trop longue ou invalide provoque une
                 # erreur au lieu d'être tronquée en silence (avertissement mysql.W002).
-                "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
+                # Attente d'un verrou : sur une ligne (innodb_lock_wait_timeout,
+                # 50 s par défaut) et sur une table, par exemple pendant une
+                # sauvegarde (lock_wait_timeout, un an par défaut).
+                "init_command": (
+                    "SET sql_mode='STRICT_TRANS_TABLES', "
+                    f"innodb_lock_wait_timeout={int(os.environ.get('DB_LOCK_TIMEOUT', '20'))}, "
+                    f"lock_wait_timeout={int(os.environ.get('DB_LOCK_TIMEOUT', '20'))}"
+                ),
             },
         }
     }

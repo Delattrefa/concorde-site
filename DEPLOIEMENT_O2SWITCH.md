@@ -838,6 +838,18 @@ Déjà en place dans le code (décembre 2026) :
   `ANNEES_APRES` dans `calendrier/views.py`) ; au-delà, erreur 404. Les liens
   de navigation et des cases portent `rel="nofollow"`. Avant, un robot pouvait
   suivre « Mois suivant » à l'infini.
+- **Délais maximaux pour MySQL** (`settings/production.py`) : connexion 10 s,
+  lecture et écriture 60 s, attente d'un verrou de ligne ou de table 20 s
+  (au lieu de 50 s et d'un an par défaut). Le 12 décembre 2026, avec environ
+  3 requêtes par minute, les 80 places se sont remplies vers 2 h du matin,
+  processeur presque inactif : les requêtes attendaient sans fin, très
+  probablement la base (sauvegarde ou maintenance de nuit). Désormais, une
+  requête bloquée échoue après ce délai, le visiteur voit une erreur
+  passagère et le site repart seul. Réglables dans le `.env` :
+  `DB_CONNECT_TIMEOUT`, `DB_READ_TIMEOUT`, `DB_WRITE_TIMEOUT`,
+  `DB_LOCK_TIMEOUT`. Une commande très longue (grosse migration) qui
+  échouerait sur « Lost connection » : relancer avec par exemple
+  `DB_READ_TIMEOUT=600` devant la commande.
 - **Planning** : suivi des discussions espacé et mis en pause, verrou du cron
   (voir « Planning des membres »).
 
