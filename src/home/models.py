@@ -4,10 +4,13 @@ from modelcluster.fields import ParentalKey
 
 from wagtail.admin.panels import FieldPanel, InlinePanel, MultiFieldPanel
 from wagtail.blocks import CharBlock, StructBlock, URLBlock
+from wagtail.contrib.settings.models import BaseSiteSetting, register_setting
 from wagtail.fields import RichTextField, StreamField
 from wagtail.models import Orderable, Page
 from wagtail.search import index
 from wagtailseo.models import SeoMixin
+
+from . import themes
 
 
 class LienBlock(StructBlock):
@@ -333,6 +336,13 @@ class HomePage(SeoMixin, Page):
     def get_context(self, request, *args, **kwargs):
         context = super().get_context(request, *args, **kwargs)
 
+        # --- Thème saisonnier (réglage du site, une seule requête) ---------
+        reglage_theme = ThemeAccueil.for_request(request)
+        context["theme"] = themes.theme(reglage_theme.theme)
+        context["titre_accueil"] = self.hero_title
+        if context["theme"].remplace_titre and reglage_theme.message_accueil:
+            context["titre_accueil"] = reglage_theme.message_accueil
+
         # Import local pour éviter toute dépendance circulaire au chargement
         # des applications (home <-> news / calendrier).
         from datetime import date, timedelta
@@ -387,3 +397,45 @@ class HomePageSection(SectionDefilementAbstraite):
     page = ParentalKey(
         HomePage, on_delete=models.CASCADE, related_name="sections"
     )
+
+
+MESSAGE_FETES = (
+    "L'ASBL La Concorde vous souhaite de très bonnes fêtes de fin d'année"
+)
+
+
+@register_setting(icon="calendar-alt")
+class ThemeAccueil(BaseSiteSetting):
+    """Habillage saisonnier de la page d'accueil (voir themes.py). Le thème
+    « Normal » rend exactement l'apparence habituelle."""
+
+    theme = models.CharField(
+        "Thème",
+        max_length=30,
+        choices=themes.CHOIX_THEMES,
+        default=themes.NORMAL,
+        help_text=(
+            "« Noël et nouvel an » remplace le grand titre de la page d'accueil "
+            "par le message ci-dessous, ajoute un père Noël dans la barre de "
+            "titre et fait tomber des flocons. Revenir à « Normal » rend "
+            "l'apparence habituelle."
+        ),
+    )
+    message_accueil = models.CharField(
+        "Message affiché à la place du grand titre",
+        max_length=255,
+        blank=True,
+        default=MESSAGE_FETES,
+        help_text=(
+            "Utilisé seulement avec un thème saisonnier. Laissé vide, le "
+            "grand titre habituel de la page d'accueil est gardé."
+        ),
+    )
+
+    panels = [
+        FieldPanel("theme"),
+        FieldPanel("message_accueil"),
+    ]
+
+    class Meta:
+        verbose_name = "Thème de la page d'accueil"

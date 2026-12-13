@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Père Noël dessiné pour le thème « Noël et nouvel an » de la page d'accueil -->
+  <path d="M14 27 C16 10 32 4 44 8 C52 11 56 18 54 24 L50 22 C49 17 45 14 40 15 Z" fill="#c8102e"/>
+  <path d="M14 27 C18 14 30 10 40 15 C46 18 50 22 50 27 Z" fill="#c8102e"/>
+  <circle cx="54" cy="25" r="5" fill="#fff"/>
+  <circle cx="32" cy="36" r="14" fill="#f5c9a6"/>
+  <rect x="11" y="24" width="42" height="8" rx="4" fill="#fff"/>
+  <path d="M17 38 C17 50 24 60 32 60 C40 60 47 50 47 38 C44 44 40 45 37 43 C35 46 29 46 27 43 C24 45 20 44 17 38 Z" fill="#fff"/>
+  <path d="M25 44 C28 41 31 42 32 43 C33 42 36 41 39 44 C36 45 34 45 32 44 C30 45 28 45 25 44 Z" fill="#f2f2f2" stroke="#d9d9d9" stroke-width=".6"/>
+  <circle cx="27" cy="36" r="1.8" fill="#2b2222"/>
+  <circle cx="37" cy="36" r="1.8" fill="#2b2222"/>
+  <circle cx="23.5" cy="40" r="2.6" fill="#f29a8a" opacity=".7"/>
+  <circle cx="40.5" cy="40" r="2.6" fill="#f29a8a" opacity=".7"/>
+  <circle cx="32" cy="40" r="2.6" fill="#e0685a"/>
+</svg>

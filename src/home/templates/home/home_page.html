@@ -1,11 +1,16 @@
 {% extends "base.html" %}
 {% load static wagtailcore_tags wagtailimages_tags %}
 
-{% block body_class %}template-home{% endblock %}
+{% block body_class %}template-home{% if theme.code != "normal" %} theme-{{ theme.code }}{% endif %}{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'home/css/home_actualite.css' %}">
+{% if theme.feuille_de_style %}<link rel="stylesheet" href="{% static theme.feuille_de_style %}">{% endif %}
 {% endblock %}
+
+{# Thème saisonnier choisi dans Wagtail (voir home/themes.py) : rien avec « Normal » #}
+{% block decor_entete %}{% if theme.decor_entete %}{% include theme.decor_entete %}{% endif %}{% endblock %}
+{% block decor_page %}{% if theme.decor_page %}{% include theme.decor_page %}{% endif %}{% endblock %}
 
 {% block content %}
 
@@ -16,7 +21,7 @@
     {% endif %}
     <div class="hero__overlay"></div>
     <div class="hero__content">
-        <h1 class="fade-up">{{ page.hero_title }}</h1>
+        <h1 class="fade-up">{{ titre_accueil }}</h1>
         {% if page.hero_subtitle %}<p class="hero__subtitle fade-up delay-1">{{ page.hero_subtitle }}</p>{% endif %}
         {% if page.hero_cta_text %}
             <a class="btn btn--primary fade-up delay-2" href="{{ page.hero_cta_link|default:'#sections' }}">

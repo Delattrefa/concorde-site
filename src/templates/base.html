@@ -28,6 +28,7 @@
     <header class="site-header">
         <div class="site-header__inner">
             <a href="/" class="site-logo">La Concorde<span>asbl</span></a>
+            {% block decor_entete %}{% endblock %}
 
             <div class="site-menu" id="site-menu">
                 {% include "includes/menu_principal.html" %}
@@ -102,6 +103,8 @@
             {% endif %}
         </p>
     </footer>
+
+    {% block decor_page %}{% endblock %}
 
     {% banniere_consentement %}
 
