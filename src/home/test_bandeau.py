@@ -73,7 +73,18 @@ class BandeauAccueilTests(TestCase):
         animation = iframes[0]["srcdoc"]
         self.assertTrue(animation.lstrip().startswith("<!DOCTYPE html>"))
         self.assertIn("10 JANVIER 2027", animation)
+        # L'ASBL souhaite les fêtes (diapos 1 à 3 et 5) ; le lieu du
+        # rendez-vous (diapos 4 et 5) reste le Café Concordia.
+        self.assertIn("L'ASBL La Concorde vous souhaite de merveilleuses fêtes", animation)
+        self.assertIn('filter="url(#fGlow)">La Concorde</text>', animation)
+        self.assertIn("Animation : l'ASBL La Concorde et le BQL", iframes[0]["title"])
         self.assertIn("Rendez-vous dès 11h00 au Café Concordia", animation)
+        self.assertIn("Le BQL &amp; l'ASBL La Concorde vous souhaitent", animation)
+        self.assertIn('<span class="cafe">ASBL<br>La Concorde</span>', animation)
+        self.assertIn("au Café Concordia</p>", animation)
+        debut = animation.index('<section class="scene s1"')
+        fin = animation.index('<section class="scene s4"')
+        self.assertNotIn("Café Concordia", animation[debut:fin])
         # Images et police servies par le site, aucune ressource externe
         self.assertIn("home/animations/voeux-2027/affiche-voeux", animation)
         self.assertIn("home/animations/voeux-2027/dancing-script", animation)
@@ -91,3 +102,9 @@ class BandeauAccueilTests(TestCase):
     def test_choix_proposes_dans_wagtail(self):
         codes = [code for code, _ in HomePage._meta.get_field("type_bandeau").choices]
         self.assertEqual(codes, list(bandeaux.BANDEAUX))
+
+    def test_libelles_generiques_sans_nom_d_animation(self):
+        # La liste de Wagtail propose « Bandeau classique » ou « Animation » :
+        # le nom de l'animation, qui change selon la période, n'y figure pas.
+        libelles = [libelle for _, libelle in HomePage._meta.get_field("type_bandeau").choices]
+        self.assertEqual(libelles, ["Bandeau classique (titre, image et bouton)", "Animation"])

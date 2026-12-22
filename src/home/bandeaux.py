@@ -8,7 +8,9 @@ dans une iframe « srcdoc » : son code est inclus dans la page d'accueil (pas
 de requête en plus), et ses styles ne se mélangent pas à ceux du site.
 
 Ajouter une animation :
-1. la décrire dans BANDEAUX ci-dessous ;
+1. la décrire dans BANDEAUX ci-dessous, en général à la place de la
+   précédente, avec le libellé « Animation » (s'il faut en proposer deux à
+   la fois, leur donner des libellés distincts) ;
 2. créer son gabarit dans home/templates/home/animations/ et ses fichiers
    dans home/static/home/animations/<dossier>/ (images et polices locales,
    aucune ressource externe) ;
@@ -35,9 +37,11 @@ BANDEAUX = {
     CLASSIQUE: Bandeau(CLASSIQUE, "Bandeau classique (titre, image et bouton)"),
     VOEUX_2027: Bandeau(
         VOEUX_2027,
-        "Animation « Joyeuses fêtes et vœux 2027 » (rendez-vous du 10 janvier 2027)",
+        # Libellé générique : l'animation proposée change selon la période de
+        # l'année, la liste de Wagtail reste « Bandeau classique / Animation ».
+        "Animation",
         gabarit="home/animations/voeux_2027.html",
-        titre="Animation : le Café Concordia et le BQL vous souhaitent de joyeuses fêtes "
+        titre="Animation : l'ASBL La Concorde et le BQL vous souhaitent de joyeuses fêtes "
               "et vous donnent rendez-vous le dimanche 10 janvier 2027",
     ),
 }
