@@ -10,7 +10,7 @@ from wagtail.models import Orderable, Page
 from wagtail.search import index
 from wagtailseo.models import SeoMixin
 
-from . import themes
+from . import bandeaux, themes
 
 
 class LienBlock(StructBlock):
@@ -249,6 +249,17 @@ class HomePage(SeoMixin, Page):
 
     max_count = 1  # une seule page d'accueil
 
+    type_bandeau = models.CharField(
+        "Bandeau d'ouverture",
+        max_length=30,
+        choices=bandeaux.CHOIX_BANDEAUX,
+        default=bandeaux.CLASSIQUE,
+        help_text=(
+            "Bandeau classique : titre, sous-titre, image et bouton ci-dessous. "
+            "Une animation prend sa place en haut de la page ; les champs du "
+            "bandeau classique sont gardés pour y revenir."
+        ),
+    )
     hero_title = models.CharField(
         max_length=255,
         blank=True,
@@ -308,11 +319,17 @@ class HomePage(SeoMixin, Page):
     ]
 
     content_panels = Page.content_panels + [
-        FieldPanel("hero_title"),
-        FieldPanel("hero_subtitle"),
-        FieldPanel("hero_image"),
-        FieldPanel("hero_cta_text"),
-        FieldPanel("hero_cta_link"),
+        MultiFieldPanel(
+            [
+                FieldPanel("type_bandeau"),
+                FieldPanel("hero_title"),
+                FieldPanel("hero_subtitle"),
+                FieldPanel("hero_image"),
+                FieldPanel("hero_cta_text"),
+                FieldPanel("hero_cta_link"),
+            ],
+            heading="Bandeau d'ouverture",
+        ),
         FieldPanel("intro"),
         MultiFieldPanel(
             [
@@ -342,6 +359,9 @@ class HomePage(SeoMixin, Page):
         context["titre_accueil"] = self.hero_title
         if context["theme"].remplace_titre and reglage_theme.message_accueil:
             context["titre_accueil"] = reglage_theme.message_accueil
+
+        # --- Bandeau d'ouverture : classique ou animation ------------------
+        context["bandeau"] = bandeaux.bandeau(self.type_bandeau)
 
         # Import local pour éviter toute dépendance circulaire au chargement
         # des applications (home <-> news / calendrier).

@@ -5,6 +5,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'home/css/home_actualite.css' %}">
+{% if bandeau.gabarit %}<link rel="stylesheet" href="{% static 'home/css/bandeau_animation.css' %}">{% endif %}
 {% if theme.feuille_de_style %}<link rel="stylesheet" href="{% static theme.feuille_de_style %}">{% endif %}
 {% endblock %}
 
@@ -14,6 +15,14 @@
 
 {% block content %}
 
+{% if bandeau.gabarit %}
+{# Animation choisie dans Wagtail (voir home/bandeaux.py) : son code est inclus dans la page, sans requête en plus #}
+<section class="bandeau-animation" id="hero">
+    <h1 class="bandeau-animation__titre">{{ titre_accueil }}</h1>
+    <iframe class="bandeau-animation__cadre" title="{{ bandeau.titre }}"
+            srcdoc="{% filter force_escape %}{% include bandeau.gabarit %}{% endfilter %}"></iframe>
+</section>
+{% else %}
 <section class="hero fade-target" id="hero">
     {% if page.hero_image %}
         {% image page.hero_image fill-1920x1080 as hero_img %}
@@ -34,6 +43,7 @@
         <p>Faites défiler</p>
     </div>
 </section>
+{% endif %}
 
 {% if page.intro %}
 <section class="intro fade-target">
